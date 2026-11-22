@@ -4,6 +4,11 @@ import { call } from './api.js'
 import CommissionDashboard from './CommissionDashboard.vue'
 import GstinLookup from './GstinLookup.vue'
 const previews = ref({}), examples = ref({})
+const setupReview = ref(null)
+async function reviewSetup() {
+  setupReview.value = null
+  await run(async () => { setupReview.value = await call('gst.review_setup') }, 'Saved configuration checked. No settings changed.')
+}
 function example(shop) { return examples.value[shop.name] ||= { base: 1000, delivery: 30, tax: 0 } }
 async function preview(shop) {
   delete previews.value[shop.name]
@@ -54,6 +59,12 @@ function bankAllocation() { const {shop_bank: _shopBank,...values}=settlement.va
     <p>Save your setup now. Enable each shop only after your platform GSTIN, tax treatment and accounting ledgers are confirmed. Your own shop under the same Company should remain in Legacy mode.</p>
     <p v-if="error" class="lc-notice" role="alert">{{ error }}</p><p v-if="message" role="status">{{ message }}</p>
     <template v-if="data">
+      <section class="admin-card">
+        <h3>Check saved configuration</h3>
+        <p>Save your drafts first. This checks required accounts and billing configuration without enabling GST. It does not verify tax classification, Cashfree payouts or live accounting.</p>
+        <button type="button" :disabled="busy" @click="reviewSetup">Check saved GST setup</button>
+        <ul v-if="setupReview"><li v-for="(check, index) in setupReview.checks" :key="index"><strong>{{ check.name }} — {{ check.ready ? 'Configuration checks passed' : 'Needs attention' }}</strong>: {{ check.message }}</li></ul>
+      </section>
       <CommissionDashboard />
       <form class="admin-card" @submit.prevent="run(()=>call('gst.save_platform',{values:data.platform},true))">
         <h3>Platform identity and accounts</h3><p>Draft settings do not start collecting GST. Gateway fees and their tax are expensed here; input tax credit is not claimed automatically.</p>

@@ -22,6 +22,32 @@ def settings():
             fields=['name','company','root_type','account_type'],limit_page_length=0))
 
 
+@frappe.whitelist(methods=['GET'])
+def review_setup():
+    """Validate saved setup without enabling tax, posting documents or saving shops."""
+    require_platform()
+    checks = []
+    try:
+        platform = config.profile()
+        checks.append(dict(name='Platform', ready=True, message='Saved platform configuration passed validation'))
+    except frappe.ValidationError as exc:
+        return dict(checks=[dict(name='Platform', ready=False, message=str(exc))])
+    for row in frappe.get_all('LC Shop', fields=['name', 'shop_name', 'company'], limit_page_length=0):
+        doc = frappe.get_doc('LC Shop', row.name)
+        if doc.company == platform['company']:
+            checks.append(dict(name=row.shop_name, ready=not bool(doc.get('gst_enabled')) and doc.get('gst_mode') == 'Legacy',
+                message='Own-company shops must keep marketplace GST disabled and use Legacy mode'))
+            continue
+        # Deliberately modify only this unsaved document to check an activation draft.
+        doc.gst_enabled = 1
+        try:
+            config.validate_shop(doc)
+            checks.append(dict(name=row.shop_name, ready=True, message='Saved shop configuration passed validation'))
+        except frappe.ValidationError as exc:
+            checks.append(dict(name=row.shop_name, ready=False, message=str(exc)))
+    return dict(checks=checks)
+
+
 def values_arg(values, allowed):
     values=frappe.parse_json(values)
     if not isinstance(values,dict) or set(values)-set(allowed):

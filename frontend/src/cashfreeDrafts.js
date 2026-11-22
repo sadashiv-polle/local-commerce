@@ -1,3 +1,15 @@
+// Frappe Check fields are returned as integers; checkbox models use booleans.
+export function gatewayDraft(row = {}) {
+  return {
+    ...row,
+    enabled: Number(row.enabled) === 1,
+    marketplace_hold_confirmed: Number(row.marketplace_hold_confirmed) === 1,
+    marketplace_policy_enabled: Number(row.marketplace_policy_enabled) === 1,
+    client_id: '',
+    client_secret: '',
+  }
+}
+
 // Refresh payment history without discarding unsaved settings in other shops.
 export function mergeShopDrafts(fresh, drafts = [], savedShop = '') {
   return fresh.map(shop => {

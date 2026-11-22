@@ -1,6 +1,24 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { mergeShopDrafts } from '../src/cashfreeDrafts.js'
+import { gatewayDraft, mergeShopDrafts } from '../src/cashfreeDrafts.js'
+
+test('gateway editing preserves all saved checkbox selections without copying credentials', () => {
+  for (const value of [1, '1', true]) {
+    const row = { enabled: value, marketplace_hold_confirmed: value, marketplace_policy_enabled: value, client_secret: 'hidden' }
+    const draft = gatewayDraft(row)
+    assert.equal(draft.enabled, true)
+    assert.equal(draft.marketplace_hold_confirmed, true)
+    assert.equal(draft.marketplace_policy_enabled, true)
+    assert.equal(draft.client_secret, '')
+    assert.equal(row.client_secret, 'hidden')
+  }
+  for (const value of [0, '0', false, null, undefined]) {
+    const draft = gatewayDraft({ enabled: value, marketplace_hold_confirmed: value, marketplace_policy_enabled: value })
+    assert.equal(draft.enabled, false)
+    assert.equal(draft.marketplace_hold_confirmed, false)
+    assert.equal(draft.marketplace_policy_enabled, false)
+  }
+})
 
 test('refresh preserves unsaved choices, while saved shop uses server values', () => {
   const fresh = [{ name: 'a', cashfree_gateway: 'old' }, { name: 'b', cashfree_gateway: 'saved', shop_name: 'Updated' }]

@@ -4,12 +4,12 @@ import CancellationDashboard from './CancellationDashboard.vue'
 import GstSettings from './GstSettings.vue'
 import EasySplitManager from './EasySplitManager.vue'
 import { call } from './api.js'
-import { mergeShopDrafts } from './cashfreeDrafts.js'
+import { gatewayDraft, mergeShopDrafts } from './cashfreeDrafts.js'
 const showGst = ref(false)
 async function toggleGst() { showGst.value = !showGst.value; if (!showGst.value) await run(() => load(), { refresh: false }) }
 const data = ref(null), busy = ref(false), error = ref(''), message = ref(''), details = ref({}), credits = ref({})
 const fundingForms = ref({}), reimbursements = ref({})
-const profile = ref({ name: '', environment: 'sandbox', enabled: false, client_id: '', client_secret: '' })
+const profile = ref(gatewayDraft({ name: '', environment: 'sandbox' }))
 async function load(savedShop = '') {
   const fresh = await call('cashfree.settings')
   fresh.shops = mergeShopDrafts(fresh.shops, data.value?.shops, savedShop)
@@ -28,7 +28,7 @@ async function run(action, { savedShop = '', refresh = true, success = 'Updated 
   catch (e) { error.value = e.message }
   finally { busy.value = false }
 }
-function edit(row) { profile.value = { ...row, enabled: !!row.enabled, client_id: '', client_secret: '' } }
+function edit(row) { profile.value = gatewayDraft(row) }
 async function saveProfile() {
   await run(() => call('cashfree.save_profile', { ...profile.value, enabled: Number(profile.value.enabled) }, true))
   profile.value.client_secret = ''; profile.value.client_id = ''
