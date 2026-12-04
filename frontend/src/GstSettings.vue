@@ -48,26 +48,34 @@ async function load() {
   }
   data.value = fresh
 }
-onMounted(()=>run(load))
+onMounted(()=>run(load, ''))
 function saveShop(shop) { const values=Object.fromEntries(Object.entries(shop).filter(([key])=>key.startsWith('gst_') || key.startsWith('commission_') || key==='cashfree_commission_account')); return run(()=>call('gst.save_shop',{shop:shop.name,values},true)) }
 async function loadReport() { report.value=await call('gst.report',{start:start.value,end:end.value}) }
 function bankAllocation() { const {shop_bank: _shopBank,...values}=settlement.value;return run(()=>call('gst.record_platform_bank',values,true)) }
 </script>
 <template>
   <div class="gst-settings">
-    <h2>Marketplace GST</h2>
-    <p>Save your setup now. Enable each shop only after your platform GSTIN, tax treatment and accounting ledgers are confirmed. Your own shop under the same Company should remain in Legacy mode.</p>
+    <header class="gst-intro">
+      <span class="eyebrow">BUSINESS SETUP</span>
+      <h2>GST &amp; commission</h2>
+      <p>Set up your platform once. Review each shop’s accounts, tax treatment and commission before enabling collections.</p>
+      <ol class="gst-steps">
+        <li><span>1</span><div><strong>Platform details</strong><small>Shared identity and tax accounts</small></div></li>
+        <li><span>2</span><div><strong>Shop accounts</strong><small>Accounts in each shop’s Company</small></div></li>
+        <li><span>3</span><div><strong>Review &amp; enable</strong><small>Check saved settings before activation</small></div></li>
+      </ol>
+    </header>
     <p v-if="error" class="lc-notice" role="alert">{{ error }}</p><p v-if="message" role="status">{{ message }}</p>
     <template v-if="data">
-      <section class="admin-card">
-        <h3>Check saved configuration</h3>
+      <section class="admin-card gst-review">
+        <h3>What needs attention?</h3>
         <p>Save your drafts first. This checks required accounts and billing configuration without enabling GST. It does not verify tax classification, Cashfree payouts or live accounting.</p>
         <button type="button" :disabled="busy" @click="reviewSetup">Check saved GST setup</button>
-        <ul v-if="setupReview"><li v-for="(check, index) in setupReview.checks" :key="index"><strong>{{ check.name }} — {{ check.ready ? 'Configuration checks passed' : 'Needs attention' }}</strong>: {{ check.message }}</li></ul>
+        <div v-if="setupReview" class="gst-checks" aria-live="polite"><article v-for="(check, index) in setupReview.checks" :key="index" class="gst-check" :class="{ 'needs-attention': !check.ready }"><div class="gst-card-heading"><strong>{{ check.name }}</strong><span class="gst-status">{{ check.ready ? 'Configuration checked' : 'Needs attention' }}</span></div><p>{{ check.message }}</p></article></div>
       </section>
       <CommissionDashboard />
       <form class="admin-card" @submit.prevent="run(()=>call('gst.save_platform',{values:data.platform},true))">
-        <h3>Platform identity and accounts</h3><p>Draft settings do not start collecting GST. Gateway fees and their tax are expensed here; input tax credit is not claimed automatically.</p>
+        <div class="gst-card-heading"><h3>Platform identity and accounts</h3><span class="gst-status">Set up once</span></div><p>Draft settings do not start collecting GST. Gateway fees and their tax are expensed here; input tax credit is not claimed automatically.</p>
         <fieldset :disabled="busy">
           <div class="form-columns">
             <label>Platform Company<select v-model="data.platform.gst_company"><option value="">Choose Company</option><option v-for="c in data.companies" :key="c">{{ c }}</option></select></label>
@@ -90,7 +98,12 @@ function bankAllocation() { const {shop_bank: _shopBank,...values}=settlement.va
         </fieldset>
       </form>
       <form v-for="shop in data.shops" :key="shop.name" class="admin-card" @submit.prevent="saveShop(shop)">
-        <h3>{{ shop.shop_name }}</h3><p>{{ shop.company }}</p>
+        <div class="gst-card-heading"><div><span class="eyebrow">SHOP CONFIGURATION</span><h3>{{ shop.shop_name }}</h3><p class="gst-company">{{ shop.company }}</p></div><span class="gst-status">{{ shop.gst_enabled ? 'GST enabled in this form' : 'GST disabled in this form' }}</span></div>
+        <div class="gst-account-summary">
+          <strong>Shop account assignments</strong>
+          <p>Automatic shop setup fills these accounts when selected during creation. Review the saved selections below; you do not need to create them again.</p>
+          <dl><template v-for="[key, label] in [['cashfree_commission_account', 'Commission expense'], ['gst_shop_payable', 'Amounts owed to platform'], ...(shop.gst_mode === 'Restaurant 9(5)' ? [['gst_shop_eco_account', 'Restaurant GST collected']] : []), ...(data.platform.commission_billing_enabled ? [['commission_prepaid', 'Prepaid commission'], ['commission_customer', 'Billing Customer']] : [])]" :key="key"><dt>{{ label }}</dt><dd :class="{ 'gst-missing': !shop[key] }">{{ shop[key] || 'Not selected — choose below' }}</dd></template></dl>
+        </div>
         <fieldset :disabled="busy">
           <div class="form-columns">
             <label>Shop registration<select v-model="shop.gst_registration"><option>Unverified</option><option>Registered</option><option>Unregistered</option></select></label>
@@ -143,6 +156,43 @@ function bankAllocation() { const {shop_bank: _shopBank,...values}=settlement.va
 </template>
 
 <style scoped>
+.gst-settings { max-width: 1160px; margin-inline: auto; color: #203c30; }
+.gst-intro { padding: 12px 0 24px; }
+.gst-intro h2 { margin: 8px 0 12px; font-size: clamp(1.7rem, 3vw, 2.3rem); letter-spacing: -.03em; }
+.gst-intro > p { max-width: 720px; line-height: 1.65; color: #53685d; }
+.gst-steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; padding: 0; margin: 24px 0 0; list-style: none; }
+.gst-steps li { display: flex; align-items: center; gap: 12px; padding: 16px; border: 1px solid #d7e4dc; border-radius: 16px; background: #f6faf7; }
+.gst-steps li > span { display: grid; place-items: center; flex: 0 0 32px; height: 32px; border-radius: 50%; background: #176547; color: white; font-weight: 700; }
+.gst-steps small { display: block; margin-top: 5px; color: #53685d; line-height: 1.45; }
+.gst-settings > .admin-card { padding: clamp(18px, 3vw, 30px); margin-block: 22px; border: 1px solid #d7e4dc; border-radius: 20px; background: white; }
+.gst-settings .form-columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 24px; }
+.gst-settings label { min-width: 0; line-height: 1.5; }
+.gst-settings input:not([type=checkbox]), .gst-settings select, .gst-settings textarea { width: 100%; max-width: 100%; box-sizing: border-box; margin-top: 7px; min-height: 46px; font-size: 1rem; }
+.gst-settings fieldset { min-width: 0; }
+.gst-settings .check-label { display: flex; align-items: flex-start; gap: 12px; margin-block: 20px; padding: 14px 16px; background: #f6faf7; border-radius: 12px; }
+.gst-settings input[type=checkbox] { flex-shrink: 0; margin-top: 4px; width: 19px; height: 19px; accent-color: #176547; }
+.gst-settings button { min-height: 44px; }
+.gst-settings button:focus-visible, .gst-settings input:focus-visible, .gst-settings select:focus-visible { outline: 3px solid #267f6d; outline-offset: 3px; }
+.gst-card-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.gst-card-heading h3 { margin-block: 8px; }
+.gst-company { margin: 0; color: #53685d; overflow-wrap: anywhere; }
+.gst-status { padding: 6px 11px; border-radius: 999px; background: #eaf3ed; color: #24583f; font-size: .8rem; font-weight: 650; }
+.gst-account-summary { margin-block: 22px; padding: 20px; background: #f6faf7; border: 1px solid #d7e4dc; border-radius: 14px; }
+.gst-account-summary p, .gst-review > p { color: #53685d; line-height: 1.6; }
+.gst-account-summary dl { display: grid; grid-template-columns: minmax(140px, .7fr) minmax(0, 1.3fr); gap: 12px 20px; margin-bottom: 0; font-size: .92rem; }
+.gst-account-summary dd { margin: 0; overflow-wrap: anywhere; font-weight: 600; }
+.gst-missing { color: #8a4b14; }
+.gst-checks { display: grid; gap: 12px; margin-top: 20px; }
+.gst-check { padding: 16px; border: 1px solid #c9dfd2; border-radius: 12px; background: #f6faf7; }
+.gst-check p { margin-bottom: 0; line-height: 1.55; }
+.gst-check.needs-attention { border-color: #e6cda4; background: #fffaf0; }
+.needs-attention .gst-status { color: #794411; background: #f9e9cf; }
+@media (max-width: 680px) {
+  .gst-steps, .gst-settings .form-columns { grid-template-columns: minmax(0, 1fr); }
+  .gst-account-summary dl { grid-template-columns: minmax(0, 1fr); gap: 5px; }
+  .gst-account-summary dd { margin-bottom: 10px; }
+}
+
 .split-preview { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px 20px; }
 .split-preview dd { margin: 0; font-weight: 700; }
 </style>
