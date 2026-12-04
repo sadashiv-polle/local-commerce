@@ -5,13 +5,65 @@ from local_commerce.services.shop_hours import normalize
 from local_commerce.services.locations import shop_location
 
 
+def checkout_checks(doc):
+    """Use checkout's validators without saving settings or contacting the gateway."""
+    from local_commerce.services.payments import cashfree
+    from local_commerce.services.manual_upi import validate as validate_upi
+    from local_commerce.services.gst.config import validate_shop as validate_gst
+    from local_commerce.services.shop_hours import availability
+    rows, methods = [], []
+    for field, label, validator, target in (
+        ('upi_enabled', 'Manual UPI', validate_upi, 'settings'),
+        ('cashfree_enabled', 'Cashfree', cashfree.validate_shop, 'cashfree'),
+    ):
+        if not doc.get(field):
+            continue
+        try:
+            validator(doc)
+            ready = field != 'cashfree_enabled' or cashfree.available(doc)
+            detail = 'Configuration checked. Complete a test payment separately.' if ready else 'The Cashfree profile is disabled. Ask the platform admin to review it.'
+        except frappe.ValidationError as exc:
+            ready, detail = False, str(exc)
+        rows.append(dict(label=label, ready=ready, detail=detail, target=target, blocking=False))
+        if ready:
+            methods.append(label)
+    if doc.get('cod_enabled'):
+        ready = bool(doc.get('cod_cash_account') and doc.get('cod_mode_of_payment') and
+            frappe.db.exists('Account', {'name': doc.cod_cash_account, 'company': doc.company,
+                'is_group': 0, 'disabled': 0, 'account_type': 'Cash'}) and
+            frappe.db.exists('Mode of Payment', {'name': doc.cod_mode_of_payment, 'type': 'Cash'}))
+        rows.append(dict(label='Cash on Delivery', ready=ready,
+            detail='Cash account and payment mode checked.' if ready else 'Select an active Company cash account and a Cash mode of payment.',
+            target='settings', blocking=False))
+        if ready:
+            methods.append('Cash on Delivery')
+    rows.append(dict(label='Usable payment method', ready=bool(methods),
+        detail='Configured methods: ' + ', '.join(methods) if methods else 'No usable payment method. Configure Cash on Delivery, Manual UPI or Cashfree.',
+        target='cashfree' if doc.get('cashfree_enabled') else 'settings', blocking=True))
+    if doc.get('gst_enabled'):
+        try:
+            validate_gst(doc)
+            ready, detail = True, 'Saved GST configuration passed validation. Tax classification still needs accountant confirmation.'
+        except frappe.ValidationError as exc:
+            ready, detail = False, str(exc)
+        rows.append(dict(label='GST configuration', ready=ready, detail=detail, target='gst', blocking=True))
+    if doc.get('delivery_enabled'):
+        try:
+            hours = availability(doc)
+            rows.append(dict(label='Normal ordering right now', ready=hours['open'], detail=hours['message'],
+                target='settings', blocking=not doc.get('scheduled_enabled')))
+        except (ValueError, TypeError):
+            rows.append(dict(label='Normal ordering right now', ready=False, detail='Correct the saved opening hours.', target='settings', blocking=True))
+    return rows
+
+
 def readiness(shop):
     require_shop(shop, "write")
     doc = frappe.get_doc("LC Shop", shop)
     checks = []
 
-    def add(label, ready, detail, target="settings"):
-        checks.append(dict(label=label, ready=bool(ready), detail=detail, target=target))
+    def add(label, ready, detail, target="settings", blocking=False):
+        checks.append(dict(label=label, ready=bool(ready), detail=detail, target=target, blocking=blocking))
 
     def account(name, root):
         return bool(name and frappe.db.exists("Account", {
@@ -26,13 +78,13 @@ def readiness(shop):
                    user_role in frappe.get_roles(user) for user in users)
 
     add("Shop active and accepting orders", doc.status == "Active" and doc.accepting_orders,
-        "Both Active status and Accept new orders must be enabled.")
+        "Both Active status and Accept new orders must be enabled.", blocking=True)
     add("Owner assigned", member("Owner", "LC Shop Owner"),
         "Needs an enabled owner login, role and shop membership.", "people")
     add("Delivery person assigned", member("Delivery Person", "LC Delivery Person") or member("Owner", "LC Shop Owner"),
         "An enabled shop owner or rider can deliver. Assign orders separately.", "people")
     add("Location and delivery radius", shop_location(doc) and float(doc.service_radius_km or 0) > 0,
-        "Save a valid shop map pin and a positive delivery radius.")
+        "Save a valid shop map pin and a positive delivery radius.", blocking=True)
     warehouse = doc.warehouse and frappe.db.exists("Warehouse", {"name": doc.warehouse,
         "company": doc.company, "disabled": 0, "is_group": 0})
     cost = doc.cost_center and frappe.db.exists("Cost Center", {"name": doc.cost_center,
@@ -40,13 +92,9 @@ def readiness(shop):
     add("Inventory accounts and warehouse", warehouse and cost and
         account(doc.stock_adjustment_account, "Expense") and doc.selling_price_list,
         "Needs a same-company warehouse, cost center, stock adjustment expense account and price list.", "inventory")
-    payment = bool((doc.cod_enabled and doc.cod_cash_account and doc.cod_mode_of_payment) or
-                   (doc.upi_enabled and doc.upi_id and doc.upi_bank_account and doc.upi_mode_of_payment) or
-                   (doc.cashfree_enabled and doc.cashfree_gateway and doc.cashfree_clearing_account and doc.cashfree_mode_of_payment))
-    add("Payment method configured", payment,
-        "Checks required selections for at least one enabled method; verify real payments separately.")
+    checks.extend(checkout_checks(doc))
     add("Delivery mode enabled", doc.delivery_enabled or doc.scheduled_enabled,
-        "Enable Normal delivery, Scheduled delivery, or both.")
+        "Enable Normal delivery, Scheduled delivery, or both.", blocking=True)
     if doc.delivery_enabled:
         try:
             hours = normalize(doc.opening_hours_json)
