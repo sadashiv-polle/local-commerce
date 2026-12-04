@@ -19,7 +19,7 @@ def settings():
         service_items=frappe.get_all('Item',filters={'disabled':0,'is_stock_item':0,'is_sales_item':1},fields=['name','item_name'],limit_page_length=0),
         cost_centers=frappe.get_all('Cost Center',filters={'is_group':0},fields=['name','company'],limit_page_length=0),
         accounts=frappe.get_all('Account',filters={'disabled':0,'is_group':0,'account_currency':'INR'},
-            fields=['name','company','root_type','account_type'],limit_page_length=0))
+            fields=['name','account_name','company','root_type','account_type'],limit_page_length=0))
 
 
 @frappe.whitelist(methods=['GET'])

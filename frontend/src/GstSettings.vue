@@ -1,4 +1,5 @@
 <script setup>
+import { accountLabel } from './accountLabels.js'
 import { ref, onMounted } from 'vue'
 import { call } from './api.js'
 import CommissionDashboard from './CommissionDashboard.vue'
@@ -83,12 +84,12 @@ function bankAllocation() { const {shop_bank: _shopBank,...values}=settlement.va
             <label>Commission SAC confirmed by your accountant<input v-model="data.platform.gst_sac" maxlength="6"></label>
             <label>Commission GST rate (%)<input v-model.number="data.platform.gst_rate" type="number" min="18" max="18"></label>
             <label>Cost center<select v-model="data.platform.gst_cost_center"><option value="">Choose</option><option v-for="c in data.cost_centers.filter(c=>c.company===data.platform.gst_company)" :key="c.name">{{ c.name }}</option></select></label>
-            <label v-for="[key,label,root] in platformFields" :key="key">{{ label }}<select v-model="data.platform[key]"><option value="">Choose ledger</option><option v-for="a in accounts(data.platform.gst_company,root)" :key="a.name">{{ a.name }}</option></select></label>
+            <label v-for="[key,label,root] in platformFields" :key="key">{{ label }}<select v-model="data.platform[key]"><option value="">Choose ledger</option><option v-for="a in accounts(data.platform.gst_company,root)" :key="a.name" :value="a.name">{{ accountLabel(a) }}</option></select></label>
           </div><h4>Native commission billing — new orders only</h4>
           <p>Use a non-stock service item with a fractional service UOM (₹1 per billing unit, allowing exact partial credits). Configure each vendor’s billing Customer and prepaid account first. Existing orders retain their original accounting. Commission is earned at delivery; GST on Cashfree advances is recorded separately. Confirm advance tax treatment and invoice configuration before enabling.</p>
           <div class="form-columns">
-            <label>Receivable control account<select v-model="data.platform.commission_receivable"><option value="">Choose</option><option v-for="a in data.accounts.filter(a=>a.company===data.platform.gst_company && a.account_type==='Receivable')" :key="a.name">{{ a.name }}</option></select></label>
-            <label>Commission advances liability<select v-model="data.platform.commission_deferred"><option value="">Choose</option><option v-for="a in accounts(data.platform.gst_company,'Liability')" :key="a.name">{{ a.name }}</option></select></label>
+            <label>Receivable control account<select v-model="data.platform.commission_receivable"><option value="">Choose</option><option v-for="a in data.accounts.filter(a=>a.company===data.platform.gst_company && a.account_type==='Receivable')" :key="a.name" :value="a.name">{{ accountLabel(a) }}</option></select></label>
+            <label>Commission advances liability<select v-model="data.platform.commission_deferred"><option value="">Choose</option><option v-for="a in accounts(data.platform.gst_company,'Liability')" :key="a.name" :value="a.name">{{ accountLabel(a) }}</option></select></label>
             <label>Marketplace service item<select v-model="data.platform.commission_item"><option value="">Choose</option><option v-for="i in data.service_items" :key="i.name" :value="i.name">{{ i.item_name }} · {{ i.name }}</option></select></label>
             <label>Payment terms (days)<input v-model.number="data.platform.commission_due_days" type="number" min="0" max="90"></label>
           </div>
@@ -102,7 +103,7 @@ function bankAllocation() { const {shop_bank: _shopBank,...values}=settlement.va
         <div class="gst-account-summary">
           <strong>Shop account assignments</strong>
           <p>Automatic shop setup fills these accounts when selected during creation. Review the saved selections below; you do not need to create them again.</p>
-          <dl><template v-for="[key, label] in [['cashfree_commission_account', 'Commission expense'], ['gst_shop_payable', 'Amounts owed to platform'], ...(shop.gst_mode === 'Restaurant 9(5)' ? [['gst_shop_eco_account', 'Restaurant GST collected']] : []), ...(data.platform.commission_billing_enabled ? [['commission_prepaid', 'Prepaid commission'], ['commission_customer', 'Billing Customer']] : [])]" :key="key"><dt>{{ label }}</dt><dd :class="{ 'gst-missing': !shop[key] }">{{ shop[key] || 'Not selected — choose below' }}</dd></template></dl>
+          <dl><template v-for="[key, label] in [['cashfree_commission_account', 'Commission expense'], ['gst_shop_payable', 'Amounts owed to platform'], ...(shop.gst_mode === 'Restaurant 9(5)' ? [['gst_shop_eco_account', 'Restaurant GST collected']] : []), ...(data.platform.commission_billing_enabled ? [['commission_prepaid', 'Prepaid commission'], ['commission_customer', 'Billing Customer']] : [])]" :key="key"><dt>{{ label }}</dt><dd :class="{ 'gst-missing': !shop[key] }">{{ shop[key] ? accountLabel(data.accounts.find(a => a.name === shop[key]) || { name: shop[key] }) : 'Not selected — choose below' }}</dd></template></dl>
         </div>
         <fieldset :disabled="busy">
           <div class="form-columns">
@@ -110,11 +111,11 @@ function bankAllocation() { const {shop_bank: _shopBank,...values}=settlement.va
             <label v-for="[key,label] in identityFields" :key="key">{{ label }}<input v-model="shop[key]" :disabled="key==='gst_number' && shop.gst_registration==='Unregistered'" :maxlength="key==='gst_address'?1000:140"></label><GstinLookup :number="shop.gst_number || ''" @apply="applyIdentity(shop, $event)" />
             <label>Supply treatment<select v-model="shop.gst_mode"><option>Legacy</option><option>Exempt goods</option><option>Seller GST</option><option>Restaurant 9(5)</option></select></label>
             <label>Platform billing Customer<select v-model="shop.commission_customer"><option value="">Choose</option><option v-for="c in data.customers" :key="c.name" :value="c.name">{{ c.customer_name }} · {{ c.name }}</option></select><small>A dedicated Customer in the platform’s accounts for this vendor.</small></label>
-            <label>Prepaid commission asset<select v-model="shop.commission_prepaid"><option value="">Choose</option><option v-for="a in accounts(shop.company,'Asset')" :key="a.name">{{ a.name }}</option></select></label>
+            <label>Prepaid commission asset<select v-model="shop.commission_prepaid"><option value="">Choose</option><option v-for="a in accounts(shop.company,'Asset')" :key="a.name" :value="a.name">{{ accountLabel(a) }}</option></select></label>
             <label>Commission percentage<input v-model.number="shop.gst_commission_rate" type="number" min="0.01" max="99.99" step="0.01"></label>
-            <label>Commission expense account<select v-model="shop.cashfree_commission_account"><option value="">Choose</option><option v-for="a in accounts(shop.company,'Expense')" :key="a.name">{{ a.name }}</option></select></label>
-            <label>Amounts owed to platform<select v-model="shop.gst_shop_payable"><option value="">Choose liability ledger</option><option v-for="a in accounts(shop.company,'Liability')" :key="a.name">{{ a.name }}</option></select></label>
-            <label v-if="shop.gst_mode==='Restaurant 9(5)'">Restaurant GST collected for ECO<select v-model="shop.gst_shop_eco_account"><option value="">Choose liability ledger</option><option v-for="a in accounts(shop.company,'Liability')" :key="a.name">{{ a.name }}</option></select></label>
+            <label>Commission expense account<select v-model="shop.cashfree_commission_account"><option value="">Choose</option><option v-for="a in accounts(shop.company,'Expense')" :key="a.name" :value="a.name">{{ accountLabel(a) }}</option></select></label>
+            <label>Amounts owed to platform<select v-model="shop.gst_shop_payable"><option value="">Choose liability ledger</option><option v-for="a in accounts(shop.company,'Liability')" :key="a.name" :value="a.name">{{ accountLabel(a) }}</option></select></label>
+            <label v-if="shop.gst_mode==='Restaurant 9(5)'">Restaurant GST collected for ECO<select v-model="shop.gst_shop_eco_account"><option value="">Choose liability ledger</option><option v-for="a in accounts(shop.company,'Liability')" :key="a.name" :value="a.name">{{ accountLabel(a) }}</option></select></label>
           </div>
           <label class="check-label"><input v-model="shop.gst_commission_inclusive" type="checkbox">Commission percentage includes GST</label>
           <p>Commission applies to the pre-tax item value after discounts, excluding delivery. The platform bears gateway/Easy Split fees. Confirm merchant-borne fees in Cashfree before enabling Easy Split.</p>

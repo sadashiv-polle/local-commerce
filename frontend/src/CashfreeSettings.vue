@@ -1,4 +1,5 @@
 <script setup>
+import { accountLabel } from './accountLabels.js'
 import { onMounted, ref } from 'vue'
 import CancellationDashboard from './CancellationDashboard.vue'
 import GstSettings from './GstSettings.vue'
@@ -91,11 +92,11 @@ function accounts(shop, type) { return data.value.accounts.filter(a => a.company
               <label v-if="shop.cashfree_settlement_mode === 'Easy Split'">Easy Split vendor ID<input v-model="shop.cashfree_vendor_id" placeholder="Approved vendor ID from Cashfree"></label>
               <label v-if="shop.cashfree_settlement_mode === 'Easy Split' && !shop.gst_enabled">Legacy commission type<select v-model="shop.cashfree_commission_type"><option>Percentage</option><option>Fixed</option></select></label>
               <label v-if="shop.cashfree_settlement_mode === 'Easy Split' && !shop.gst_enabled">Legacy commission<input v-model.number="shop.cashfree_commission" type="number" min="0" step="0.01"></label>
-              <label>Cashfree clearing account<select v-model="shop.cashfree_clearing_account"><option value="">Select asset account</option><option v-for="account in accounts(shop, 'Asset')" :key="account.name">{{ account.name }}</option></select></label>
-              <label v-if="shop.cashfree_settlement_mode === 'Easy Split'">Commission expense account<select v-model="shop.cashfree_commission_account"><option value="">Select expense account</option><option v-for="account in accounts(shop, 'Expense')" :key="account.name">{{ account.name }}</option></select></label>
-              <label>Settlement receiving bank<select v-model="shop.cashfree_bank_account"><option value="">Select actual bank account</option><option v-for="account in accounts(shop, 'Asset').filter(a => a.name !== shop.cashfree_clearing_account)" :key="account.name">{{ account.name }}</option></select></label>
-              <label>Gateway fee expense<select v-model="shop.cashfree_fee_account"><option value="">Select expense account</option><option v-for="account in accounts(shop, 'Expense')" :key="account.name">{{ account.name }}</option></select></label>
-              <label>Gateway fee tax expense<select v-model="shop.cashfree_fee_tax_account"><option value="">Select expense account</option><option v-for="account in accounts(shop, 'Expense')" :key="account.name">{{ account.name }}</option></select></label>
+              <label>Cashfree clearing account<select v-model="shop.cashfree_clearing_account"><option value="">Select asset account</option><option v-for="account in accounts(shop, 'Asset')" :key="account.name" :value="account.name">{{ accountLabel(account) }}</option></select></label>
+              <label v-if="shop.cashfree_settlement_mode === 'Easy Split'">Commission expense account<select v-model="shop.cashfree_commission_account"><option value="">Select expense account</option><option v-for="account in accounts(shop, 'Expense')" :key="account.name" :value="account.name">{{ accountLabel(account) }}</option></select></label>
+              <label>Settlement receiving bank<select v-model="shop.cashfree_bank_account"><option value="">Select actual bank account</option><option v-for="account in accounts(shop, 'Asset').filter(a => a.name !== shop.cashfree_clearing_account)" :key="account.name" :value="account.name">{{ accountLabel(account) }}</option></select></label>
+              <label>Gateway fee expense<select v-model="shop.cashfree_fee_account"><option value="">Select expense account</option><option v-for="account in accounts(shop, 'Expense')" :key="account.name" :value="account.name">{{ accountLabel(account) }}</option></select></label>
+              <label>Gateway fee tax expense<select v-model="shop.cashfree_fee_tax_account"><option value="">Select expense account</option><option v-for="account in accounts(shop, 'Expense')" :key="account.name" :value="account.name">{{ accountLabel(account) }}</option></select></label>
               <label>Mode of Payment<select v-model="shop.cashfree_mode_of_payment"><option value="">Select bank payment mode</option><option v-for="mode in data.modes" :key="mode">{{ mode }}</option></select></label>
             </div>
             <p v-if="shop.gst_enabled">This shop uses the separate commission and GST model. Edit it in Commission &amp; GST setup above. Vendor payouts exclude retained commission and Section 9(5) GST; gateway fees must be merchant-borne.</p><p v-else-if="shop.cashfree_settlement_mode === 'Easy Split'">Commission applies to the full order total, including delivery and taxes. The remainder goes to this vendor. Changes apply to new orders only. Complete vendor onboarding and KYC in Cashfree before enabling.</p>
@@ -124,7 +125,7 @@ function accounts(shop, type) { return data.value.accounts.filter(a => a.company
               <p>For direct merchant orders without marketplace GST only. Confirm the funder's written agreement before creating a receivable. Unknown funding remains under review.</p>
               <label>Confirmed funder<input v-model="fundingForms[order.name].provider" maxlength="140" placeholder="Bank or offer provider"></label>
               <label>Funding agreement / support reference<textarea v-model="fundingForms[order.name].evidence" maxlength="1000"></textarea></label>
-              <label>Separate offer receivable account<select v-model="fundingForms[order.name].account"><option value="">Select account</option><option v-for="account in offerAccounts(order)" :key="account.name">{{ account.name }}</option></select></label>
+              <label>Separate offer receivable account<select v-model="fundingForms[order.name].account"><option value="">Select account</option><option v-for="account in offerAccounts(order)" :key="account.name" :value="account.name">{{ accountLabel(account) }}</option></select></label>
               <button :disabled="busy" @click="run(() => call('cashfree.approve_offer_funding', { order: order.name, ...fundingForms[order.name] }, true))">Confirm documented funding</button>
               <p>Then select Retry verification to post the customer payment and offer receivable separately.</p>
             </details>

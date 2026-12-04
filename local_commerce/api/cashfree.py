@@ -28,7 +28,7 @@ def settings():
                 "account_currency": "INR",
                 "root_type": ["in", ["Asset", "Expense"]],
             },
-            fields=["name", "company", "root_type", "account_type"],
+            fields=["name", "account_name", "company", "root_type", "account_type"],
             limit_page_length=0,
         ),
         "modes": frappe.get_all("Mode of Payment", filters={"type": "Bank"}, pluck="name"),
