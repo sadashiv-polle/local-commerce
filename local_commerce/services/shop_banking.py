@@ -78,11 +78,12 @@ def configure(shop, values):
                 frappe.get_doc(dict(doctype='Bank',bank_name=details['bank'])).insert(ignore_permissions=True)
             from local_commerce.services.shop_onboarding import ensure_account
             token = hashlib.sha256((shop.company+'|'+details['bank']+'|'+details['number']).encode()).hexdigest()[:12]
-            ledger = ensure_account(shop.company,'LC Bank '+token,'Asset','Bank')
+            ledger_label, bank_label = account_labels(shop.company, details['bank'], details['number'], token)
+            ledger = ensure_account(shop.company,ledger_label,'Asset','Bank')
             if frappe.db.exists('Bank Account',{'account':ledger}):
                 reject('The selected bank ledger already has a Bank Account; review it in ERPNext')
             bank = frappe.get_doc(dict(doctype='Bank Account',
-                account_name=details['holder'][:min(70,124-len(details['bank']))]+' '+token,
+                account_name=bank_label,
                 bank=details['bank'],bank_account_no=details['number'],branch_code=details['ifsc'],
                 is_company_account=1,company=shop.company,account=ledger,is_default=0,disabled=0))
             bank.set(ifsc_field(),details['ifsc'])
@@ -92,6 +93,15 @@ def configure(shop, values):
     shop.cashfree_bank_account = bank.account
     shop.upi_bank_account = bank.account
     return bank.name
+
+
+def account_labels(company, bank, number, token):
+    """Readable Company labels, retaining a unique suffix and ERPNext name headroom."""
+    suffix = f' {number[-4:]} {token}'
+    ledger = f'LC Bank {company[:40]} {bank[:20]}{suffix}'
+    # ERPNext appends the Bank name to the Bank Account document name.
+    company_limit = min(70, 135 - len(bank) - len(suffix) - 3)
+    return ledger, company[:company_limit] + suffix
 
 
 def options():

@@ -15,6 +15,22 @@ def load(name, **scope):
 
 
 class BankingTests(TestCase):
+    def test_generated_names_identify_company_bank_and_last_four(self):
+        labels = load('account_labels')
+        ledger, record = labels('Omi kart', 'HDFC', '00011020001772', 'abcdef123456')
+        self.assertIn('Omi kart', ledger)
+        self.assertIn('HDFC', ledger)
+        self.assertIn('1772', ledger)
+        self.assertIn('Omi kart', record)
+        self.assertNotIn('00011020001772', ledger + record)
+        other = labels('Omi kart', 'HDFC', '999990001772', '123456abcdef')
+        self.assertNotEqual((ledger, record), other)
+
+    def test_generated_names_fit_erpnext_limits(self):
+        ledger, record = load('account_labels')('C' * 140, 'B' * 80, '123456', 'abcdef123456')
+        self.assertLessEqual(len(ledger), 110)
+        self.assertLessEqual(len(record + ' - ' + 'B' * 80), 140)
+
     def setUp(self):
         self.parse=load('parse_details',frappe=SimpleNamespace(parse_json=lambda v:dict(v)))
         self.details=dict(mode='new',bank='Test Bank',holder='Demo Shop',number='00123456789',

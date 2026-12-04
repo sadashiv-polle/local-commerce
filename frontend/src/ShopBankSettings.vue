@@ -50,7 +50,7 @@ async function archive(bank) {
       <p v-if="!data.accounts.length">No Bank Account records yet. Add your first account below.</p>
       <ul class="bank-settings-list">
         <li v-for="bank in data.accounts" :key="bank.name">
-          <strong>{{ bank.bank }} · ending {{ bank.last_four }}</strong>
+          <strong>{{ bank.company }} · {{ bank.bank }} · ending {{ bank.last_four }}</strong>
           <small>{{ bank.name }}</small>
           <span v-if="bank.account === data.upi_ledger">Selected for UPI</span>
           <span v-if="bank.account === data.settlement_ledger">Selected for settlement accounting</span>
