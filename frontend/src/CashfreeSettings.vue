@@ -1,4 +1,5 @@
 <script setup>
+import AccountingSettings from './AccountingSettings.vue'
 import { accountLabel } from './accountLabels.js'
 import { onMounted, ref } from 'vue'
 import CancellationDashboard from './CancellationDashboard.vue'
@@ -92,13 +93,17 @@ function accounts(shop, type) { return data.value.accounts.filter(a => a.company
               <label v-if="shop.cashfree_settlement_mode === 'Easy Split'">Easy Split vendor ID<input v-model="shop.cashfree_vendor_id" placeholder="Approved vendor ID from Cashfree"></label>
               <label v-if="shop.cashfree_settlement_mode === 'Easy Split' && !shop.gst_enabled">Legacy commission type<select v-model="shop.cashfree_commission_type"><option>Percentage</option><option>Fixed</option></select></label>
               <label v-if="shop.cashfree_settlement_mode === 'Easy Split' && !shop.gst_enabled">Legacy commission<input v-model.number="shop.cashfree_commission" type="number" min="0" step="0.01"></label>
+            </div>
+            <AccountingSettings :values="shop" :accounts="data.accounts" :fields="[['cashfree_clearing_account', 'Cashfree clearing'], ...(shop.cashfree_settlement_mode === 'Easy Split' ? [['cashfree_commission_account', 'Commission expense']] : []), ['cashfree_bank_account', 'Settlement receiving bank'], ['cashfree_fee_account', 'Gateway charges'], ['cashfree_fee_tax_account', 'GST on gateway charges'], ['cashfree_mode_of_payment', 'Mode of payment']]">
+              <div class="form-columns">
               <label>Cashfree clearing account<select v-model="shop.cashfree_clearing_account"><option value="">Select asset account</option><option v-for="account in accounts(shop, 'Asset')" :key="account.name" :value="account.name">{{ accountLabel(account) }}</option></select></label>
               <label v-if="shop.cashfree_settlement_mode === 'Easy Split'">Commission expense account<select v-model="shop.cashfree_commission_account"><option value="">Select expense account</option><option v-for="account in accounts(shop, 'Expense')" :key="account.name" :value="account.name">{{ accountLabel(account) }}</option></select></label>
               <label>Settlement receiving bank<select v-model="shop.cashfree_bank_account"><option value="">Select actual bank account</option><option v-for="account in accounts(shop, 'Asset').filter(a => a.name !== shop.cashfree_clearing_account)" :key="account.name" :value="account.name">{{ accountLabel(account) }}</option></select></label>
               <label>Gateway fee expense<select v-model="shop.cashfree_fee_account"><option value="">Select expense account</option><option v-for="account in accounts(shop, 'Expense')" :key="account.name" :value="account.name">{{ accountLabel(account) }}</option></select></label>
               <label>Gateway fee tax expense<select v-model="shop.cashfree_fee_tax_account"><option value="">Select expense account</option><option v-for="account in accounts(shop, 'Expense')" :key="account.name" :value="account.name">{{ accountLabel(account) }}</option></select></label>
               <label>Mode of Payment<select v-model="shop.cashfree_mode_of_payment"><option value="">Select bank payment mode</option><option v-for="mode in data.modes" :key="mode">{{ mode }}</option></select></label>
-            </div>
+              </div>
+            </AccountingSettings>
             <p v-if="shop.gst_enabled">This shop uses the separate commission and GST model. Edit it in Commission &amp; GST setup above. Vendor payouts exclude retained commission and Section 9(5) GST; gateway fees must be merchant-borne.</p><p v-else-if="shop.cashfree_settlement_mode === 'Easy Split'">Commission applies to the full order total, including delivery and taxes. The remainder goes to this vendor. Changes apply to new orders only. Complete vendor onboarding and KYC in Cashfree before enabling.</p>
             <p v-else>Payments use the merchant account linked to the selected gateway profile. No vendor ID or marketplace commission is needed. Cashfree fees still apply in production. Changes apply to new orders only.</p>
             <label class="check-label"><input v-model="shop.cashfree_auto_reconcile" type="checkbox">Automatically reconcile paid orders and bank settlements every hour</label><button class="lc-primary">Save shop payment settings</button>

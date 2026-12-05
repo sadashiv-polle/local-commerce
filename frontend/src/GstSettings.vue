@@ -1,5 +1,6 @@
 <script setup>
 import { accountLabel } from './accountLabels.js'
+import AccountingSettings from './AccountingSettings.vue'
 import { ref, onMounted } from 'vue'
 import { call } from './api.js'
 import CommissionDashboard from './CommissionDashboard.vue'
@@ -100,23 +101,22 @@ function bankAllocation() { const {shop_bank: _shopBank,...values}=settlement.va
       </form>
       <form v-for="shop in data.shops" :key="shop.name" class="admin-card" @submit.prevent="saveShop(shop)">
         <div class="gst-card-heading"><div><span class="eyebrow">SHOP CONFIGURATION</span><h3>{{ shop.shop_name }}</h3><p class="gst-company">{{ shop.company }}</p></div><span class="gst-status">{{ shop.gst_enabled ? 'GST enabled in this form' : 'GST disabled in this form' }}</span></div>
-        <div class="gst-account-summary">
-          <strong>Shop account assignments</strong>
-          <p>Automatic shop setup fills these accounts when selected during creation. Review the saved selections below; you do not need to create them again.</p>
-          <dl><template v-for="[key, label] in [['cashfree_commission_account', 'Commission expense'], ['gst_shop_payable', 'Amounts owed to platform'], ...(shop.gst_mode === 'Restaurant 9(5)' ? [['gst_shop_eco_account', 'Restaurant GST collected']] : []), ...(data.platform.commission_billing_enabled ? [['commission_prepaid', 'Prepaid commission'], ['commission_customer', 'Billing Customer']] : [])]" :key="key"><dt>{{ label }}</dt><dd :class="{ 'gst-missing': !shop[key] }">{{ shop[key] ? accountLabel(data.accounts.find(a => a.name === shop[key]) || { name: shop[key] }) : 'Not selected — choose below' }}</dd></template></dl>
-        </div>
         <fieldset :disabled="busy">
           <div class="form-columns">
             <label>Shop registration<select v-model="shop.gst_registration"><option>Unverified</option><option>Registered</option><option>Unregistered</option></select></label>
             <label v-for="[key,label] in identityFields" :key="key">{{ label }}<input v-model="shop[key]" :disabled="key==='gst_number' && shop.gst_registration==='Unregistered'" :maxlength="key==='gst_address'?1000:140"></label><GstinLookup :number="shop.gst_number || ''" @apply="applyIdentity(shop, $event)" />
             <label>Supply treatment<select v-model="shop.gst_mode"><option>Legacy</option><option>Exempt goods</option><option>Seller GST</option><option>Restaurant 9(5)</option></select></label>
+            <label>Commission percentage<input v-model.number="shop.gst_commission_rate" type="number" min="0.01" max="99.99" step="0.01"></label>
+          </div>
+          <AccountingSettings :values="shop" :accounts="data.accounts" :fields="[['cashfree_commission_account', 'Commission expense'], ['gst_shop_payable', 'Amounts owed to platform'], ...(shop.gst_mode === 'Restaurant 9(5)' ? [['gst_shop_eco_account', 'Restaurant GST collected']] : []), ...(data.platform.commission_billing_enabled ? [['commission_prepaid', 'Prepaid commission'], ['commission_customer', 'Billing Customer']] : [])]">
+            <div class="form-columns">
             <label>Platform billing Customer<select v-model="shop.commission_customer"><option value="">Choose</option><option v-for="c in data.customers" :key="c.name" :value="c.name">{{ c.customer_name }} · {{ c.name }}</option></select><small>A dedicated Customer in the platform’s accounts for this vendor.</small></label>
             <label>Prepaid commission asset<select v-model="shop.commission_prepaid"><option value="">Choose</option><option v-for="a in accounts(shop.company,'Asset')" :key="a.name" :value="a.name">{{ accountLabel(a) }}</option></select></label>
-            <label>Commission percentage<input v-model.number="shop.gst_commission_rate" type="number" min="0.01" max="99.99" step="0.01"></label>
             <label>Commission expense account<select v-model="shop.cashfree_commission_account"><option value="">Choose</option><option v-for="a in accounts(shop.company,'Expense')" :key="a.name" :value="a.name">{{ accountLabel(a) }}</option></select></label>
             <label>Amounts owed to platform<select v-model="shop.gst_shop_payable"><option value="">Choose liability ledger</option><option v-for="a in accounts(shop.company,'Liability')" :key="a.name" :value="a.name">{{ accountLabel(a) }}</option></select></label>
             <label v-if="shop.gst_mode==='Restaurant 9(5)'">Restaurant GST collected for ECO<select v-model="shop.gst_shop_eco_account"><option value="">Choose liability ledger</option><option v-for="a in accounts(shop.company,'Liability')" :key="a.name" :value="a.name">{{ accountLabel(a) }}</option></select></label>
-          </div>
+            </div>
+          </AccountingSettings>
           <label class="check-label"><input v-model="shop.gst_commission_inclusive" type="checkbox">Commission percentage includes GST</label>
           <p>Commission applies to the pre-tax item value after discounts, excluding delivery. The platform bears gateway/Easy Split fees. Confirm merchant-borne fees in Cashfree before enabling Easy Split.</p>
           <p v-if="shop.gst_mode==='Restaurant 9(5)'">For eligible restaurant services only. Customer prices must exclude GST. The app adds 5% once on food and restaurant delivery charges. Remove the seller tax template. Do not mix ordinary retail goods or specified-premises services in this profile.</p>
