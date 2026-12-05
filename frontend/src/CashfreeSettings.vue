@@ -1,4 +1,5 @@
 <script setup>
+import OrderFinancialSummary from './OrderFinancialSummary.vue'
 import AccountingSettings from './AccountingSettings.vue'
 import { accountLabel } from './accountLabels.js'
 import { onMounted, ref } from 'vue'
@@ -118,6 +119,7 @@ function accounts(shop, type) { return data.value.accounts.filter(a => a.company
         <article v-for="order in data.orders" :key="order.name" class="order-rating">
           <RouterLink :to="{ path: '/admin/orders', query: { shop: order.shop } }">{{ order.gateway_order_id }}</RouterLink>
           <p>{{ order.payment_status }} · {{ order.status }}</p><p v-if="order.gateway_accounting_error">{{ order.gateway_accounting_error }}</p><p v-if="order.gateway_settlement_error">{{ order.gateway_settlement_error }}</p>
+          <OrderFinancialSummary :order="order" />
           <section v-if="Number(order.offerData.payment_evidence?.discount_amount) > 0" class="offer-review">
             <h3>Checkout offer reconciliation</h3>
             <p>Order value: ₹{{ order.offerData.payment_evidence.order_amount }} · Customer paid: ₹{{ order.offerData.payment_evidence.payment_amount }} · Offer discount: ₹{{ order.offerData.payment_evidence.discount_amount }}</p>

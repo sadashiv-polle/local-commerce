@@ -46,6 +46,8 @@ def settings():
                 "gateway_accounting_error",
                 "gateway_settlement_error",
                 "gateway_accounting_json",
+                "gateway_snapshot",
+                "gateway_refunded_amount",
                 "sales_invoice",
                 "payment_entry",
             ],
