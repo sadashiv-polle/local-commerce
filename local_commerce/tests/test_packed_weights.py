@@ -187,3 +187,31 @@ class TestPackedWeights(FrappeTestCase):
         invoice = make_sales_invoice(so.name)
         self.assertEqual([(row.qty, row.rate, row.stock_qty) for row in invoice.items],
                          [(2, 100, 12), (1, 200, 15)])
+
+    def test_half_and_full_portions_reserve_and_release_shared_stock(self):
+        frappe.set_user(self.user.name)
+        created = products.create_item(self.shop.name, "Fried rice portions", self.group, "Nos")
+        item = frappe.get_doc("Item", created["name"])
+        owner.adjust_stock(self.shop.name, item.name, "Add", 10, "Ten half portions",
+                           "portion-stock-receipt", 25)
+        item.reload()
+        offers = [dict(id='half', label='Half plate', kind='Count', quantity=1,
+                       billing='Pack', pack_price=95.50),
+                  dict(id='full', label='Full plate', kind='Count', quantity=2,
+                       billing='Pack', pack_price=180)]
+        owner.update_product(self.shop.name, item.name, str(item.modified), item.item_name,
+                             price=95.50, selling_options=offers)
+        frappe.set_user(self.customer.name)
+        rows = [dict(item=item.name, option_id='half', quantity=1),
+                dict(item=item.name, option_id='full', quantity=1)]
+        self.assertEqual(orders.quote(self.shop.name, rows)['subtotal'], 275.50)
+        result = orders.place(self.shop.name, rows, self.address, 'portion-order-request')
+        repeated = orders.place(self.shop.name, rows, self.address, 'portion-order-request')
+        self.assertEqual(result['name'], repeated['name'])
+        self.assertEqual(owner.balance(item.name, self.warehouse.name)['order_reserved'], 3)
+        so = frappe.get_doc('Sales Order', frappe.db.get_value('LC Order', result['name'], 'sales_order'))
+        self.assertEqual([(row.qty, row.rate, row.stock_qty) for row in so.items],
+                         [(1, 95.50, 1), (1, 180, 2)])
+        orders.change(result['name'], 'Cancelled', 'Customer changed their plans')
+        self.assertEqual(owner.balance(item.name, self.warehouse.name)['order_reserved'], 0)
+        self.assertEqual(owner.balance(item.name, self.warehouse.name)['available'], 10)

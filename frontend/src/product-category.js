@@ -7,7 +7,7 @@ export function categoryDetails(category) {
     vegetables: ['Tomatoes', ['Kg', 'Nos', 'Bunch', 'Pack'], 'Use Kg for weighed vegetables, Nos for individual vegetables, or Bunch for leafy greens.'],
     fruits: ['Bananas or apples', ['Kg', 'Nos', 'Dozen', 'Pack'], 'Choose how stock is received and sold. Dozen counts whole dozens; it does not automatically share loose-piece stock.'],
     'dairy & eggs': ['Eggs or milk', ['Nos', 'Litre', 'Pack', 'Bottle', 'Kg'], 'Eggs: choose Nos and add 6-piece or 12-piece packs sharing piece stock. Milk: choose Litre or Bottle.'],
-    'fast food': ['Chicken fried rice — Half Plate', ['Plate', 'Bowl', 'Nos', 'Pack'], 'Use Plate for both full and half portions, with the portion size in separate product names. Each product has its own price and stock.'],
+    'fast food': ['Chicken fried rice', ['Plate', 'Bowl', 'Nos', 'Pack'], 'Use Plate for a single serving size. For full and half options under one product, choose shared portions below: stock is counted in half portions, with separate prices for each size.'],
     bakery: ['Bread or cake', ['Nos', 'Pack', 'Box', 'Kg'], 'Choose pieces for individual items or Pack/Box for separately stocked packages.'],
     snacks: ['Samosa', ['Nos', 'Plate', 'Pack', 'Kg'], 'Use Nos for individual snacks, Plate for portions or Pack for packaged snacks.'],
     beverages: ['Juice', ['Glass', 'Cup', 'Bottle', 'Litre'], 'Choose Glass or Cup for servings, Bottle for bottled drinks or Litre for measured stock.'],

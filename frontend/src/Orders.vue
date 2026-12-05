@@ -264,6 +264,10 @@ onBeforeUnmount(() => {
     <p v-else-if="!visibleOrders.length" class="lc-empty">{{ shop ? `No ${activeStatus === 'All' ? deliveryTab.toLowerCase() : activeStatus.toLowerCase()} orders yet.` : route.query.order ? 'Order unavailable.' : customerSearch || customerStatus !== 'All' ? 'No matching orders in this tab. Try another tab or clear the filters.' : customerTab === 'cancelled' ? 'No cancelled orders.' : customerTab === 'attention' ? 'No orders need attention.' : customerTab === 'delivered' ? 'Your delivered orders will appear here.' : 'No undelivered orders. Browse your local shops to place an order.' }}</p>
     <article v-for="order in visibleOrders" :key="order.name" class="order-card" :class="{ 'customer-order-cancelled': !shop && order.status === 'Cancelled' }">
       <OrderReference :order-id="order.name" />
+      <section v-if="shop && editable && next[order.status]" class="order-next-action" aria-label="Next order action">
+        <div><strong>{{ order.status }} → {{ next[order.status] }}</strong><p v-if="acceptanceBlock(order)" role="status">{{ acceptanceBlock(order) }}</p><p v-else>{{ order.status === 'Requested' ? 'Review the items and confirm this order.' : order.status === 'Accepted' ? 'Start only when you are ready to prepare the order.' : 'Confirm the order is packed and ready for pickup.' }}</p></div>
+        <button type="button" class="lc-primary" :disabled="busy || !!acceptanceBlock(order)" @click="change(order, next[order.status])">{{ busy ? 'Updating…' : nextLabel[order.status] }}</button>
+      </section>
       <RefundTimeline :rows="order.refund_tracking || []" :refunded="order.refunded_amount || 0" :payment-status="order.payment_status" />
       <CancellationRequest v-if="order.cancellation" :order="order" @updated="load" />
       <ReturnRequest :order="order" :customer="!shop" :reviewer="!!shop && editable" @updated="load" />
@@ -315,8 +319,6 @@ onBeforeUnmount(() => {
       </div>
       <div v-if="(shop && editable) || (!shop && ['Requested', 'Accepted'].includes(order.status))" class="order-actions">
         <button v-if="shop && ['Accepted', 'Preparing'].includes(order.status) && order.can_repack" :disabled="busy" @click="repack(order)">Repack with fresh stock</button>
-        <button v-if="shop && next[order.status]" class="lc-primary" :disabled="busy || !!acceptanceBlock(order)" @click="change(order, next[order.status])">{{ nextLabel[order.status] }}</button>
-        <p v-if="shop && next[order.status] && acceptanceBlock(order)" role="status">{{ acceptanceBlock(order) }}</p>
         <details v-if="!order.cancellation && cancellable.has(order.status)"><summary>Cancel order</summary><p v-if="order.payment_method === 'Cashfree'">If payment is verified, cancellation automatically queues a refund of the amount you paid. Bank credit is confirmed separately.</p><label>Reason<input v-model="reasons[order.name]" minlength="3" maxlength="500"></label><button :disabled="busy || (reasons[order.name] || '').trim().length < 3" @click="change(order, 'Cancelled')">Confirm cancellation</button></details>
       </div>
     </article>
@@ -352,4 +354,10 @@ onBeforeUnmount(() => {
 #lc-app .packing-label-action { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 14px 0; }
 #lc-app .packing-label-action a { padding: 10px 14px; border-radius: 10px; text-decoration: none; }
 #lc-app .packing-label-action small { color: #657568; }
+</style>
+
+<style scoped>
+.order-next-action { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; margin-block: 16px; padding: 18px; border: 1px solid #c6ddcf; border-radius: 14px; background: #f2f8f3; }
+.order-next-action p { margin: 8px 0 0; line-height: 1.5; }
+.order-next-action button { min-height: 48px; }
 </style>

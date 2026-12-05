@@ -1,4 +1,5 @@
 <script setup>
+import FinancialActivity from './FinancialActivity.vue'
 import { computed, ref } from 'vue'
 import { call } from './api.js'
 const props = defineProps({ order: { type: Object, required: true } })
@@ -17,8 +18,10 @@ async function run(method, extra = {}) {
   finally { busy.value = false }
 }
 async function history() {
+  if (busy.value) return
+  busy.value = true; error.value = ''
   try { activity.value = await call('cancellations.activity', { order: props.order.name }) }
-  catch (e) { error.value = e.message }
+  catch (e) { error.value = e.message } finally { busy.value = false }
 }
 </script>
 <template>
@@ -56,8 +59,8 @@ async function history() {
     </details>
     <button v-if="info.role === 'Admin'" :disabled="busy" @click="run('settlement_check')">Check vendor bank settlement</button>
     <button v-if="info.role === 'Admin'" :disabled="busy" @click="run('retry')">Check / retry existing financial instructions</button>
-    <button v-if="['Admin','Shop'].includes(info.role)" @click="history">View financial activity</button>
-    <div v-if="activity"><ol><li v-for="(entry, index) in activity.events" :key="index">{{ entry.creation }} · {{ entry.event_type }}<pre>{{ JSON.parse(entry.data_json) }}</pre></li></ol><section v-for="op in activity.operations" :key="op.name"><strong>{{ op.kind }} · {{ op.status }}</strong><pre>{{ JSON.parse(op.payload_json) }}</pre><pre v-if="op.response_json">{{ JSON.parse(op.response_json) }}</pre><details v-if="op.status === 'Unconfirmed' && info.role === 'Admin'"><summary>Retry this same instruction</summary><p>This resends the saved amount with the same Cashfree idempotency key. It does not create a new refund or transfer.</p><button :disabled="busy" @click="run('retry_operation', { operation_name: op.name })">Confirm same-instruction retry</button></details></section></div>
+    <button v-if="['Admin','Shop'].includes(info.role)" :disabled="busy" @click="history">View financial activity</button>
+    <FinancialActivity v-if="activity" :activity="activity" :show-operations="info.role === 'Admin'"><template #default="{ operation: op }"><details v-if="op.status === 'Unconfirmed' && info.role === 'Admin'"><summary>Retry this same instruction</summary><p>This resends the saved amount with the same Cashfree idempotency key. It does not create a new refund or transfer.</p><button :disabled="busy" @click="run('retry_operation', { operation_name: op.name })">Confirm same-instruction retry</button></details></template></FinancialActivity>
   </section>
 </template>
 <style scoped>

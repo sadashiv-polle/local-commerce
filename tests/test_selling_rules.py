@@ -105,6 +105,21 @@ class TestPreweighedPacking(unittest.TestCase):
 
 
 class TestFixedPiecePacks(unittest.TestCase):
+    def test_full_and_half_portions_share_stock_at_independent_prices(self):
+        from local_commerce.services.selling_rules import sale_values
+        rows = options([
+            dict(id='half', label='Half plate', kind='Count', quantity=1, billing='Pack', pack_price='95.50'),
+            dict(id='full', label='Full plate', kind='Count', quantity=2, billing='Pack', pack_price='180.00'),
+        ], 'Nos')
+        total_stock, total_price = 0, 0
+        for identifier, count in [('half', 2), ('full', 3)]:
+            choice = selected(rows, identifier, count)
+            qty, rate, _, factor = sale_values('Nos', 999, {**choice, 'option_quantity': choice['quantity']}, 999)
+            total_stock += qty * factor
+            total_price += qty * rate
+        self.assertEqual(total_stock, 8)
+        self.assertEqual(total_price, 731)
+
     def offers(self):
         return [{"id": "six", "label": "6 Bangde", "kind": "Count", "quantity": 6,
                  "billing": "Pack", "pack_price": 100},

@@ -2,6 +2,13 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { acceptanceBlock, requestedOrderMessage } from '../src/orderAcceptance.js'
 
+test('pending cancellation approvals pause preparation regardless of payment method', () => {
+  for (const payment_method of ['Cashfree', 'Manual UPI', 'Cash on Delivery']) {
+    assert.match(acceptanceBlock({ payment_method, payment_status: 'Paid', cancellation: { status: 'Awaiting approvals' } }), /paused/)
+    assert.equal(acceptanceBlock({ payment_method, payment_status: 'Paid', cancellation: { status: 'Rejected' } }), '')
+  }
+})
+
 test('unpaid Cashfree explains the block and does not blame shop confirmation', () => {
   const order = { payment_method: 'Cashfree', payment_status: 'Pending' }
   assert.ok(acceptanceBlock(order))
